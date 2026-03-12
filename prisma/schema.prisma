@@ -1,0 +1,173 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  password  String
+  avatar    String?
+  role      String   @default("owner")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  teams     TeamMember[]
+  subscriptions Subscription[]
+  posts         Post[]
+}
+
+model Team {
+  id         String       @id @default(cuid())
+  name       String
+  shopName   String
+  industry   String?
+  plan       String       @default("starter")
+  planExpiry DateTime?
+  members    TeamMember[]
+  bots       Bot[]
+  createdAt  DateTime     @default(now())
+}
+
+model TeamMember {
+  id     String @id @default(cuid())
+  userId String
+  teamId String
+  role   String @default("agent")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  team   Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  @@unique([userId, teamId])
+}
+
+model Bot {
+  id              String         @id @default(cuid())
+  teamId          String
+  team            Team           @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  name            String
+  persona         String         @default("friendly")
+  welcomeMsg      String?
+  fallbackMsg     String?
+  channels        String         @default("[]")
+  escalationRules String         @default("[]")
+  autoReply       Boolean        @default(true)
+  status          String         @default("active")
+  knowledge       Knowledge[]
+  conversations   Conversation[]
+  usageTracking UsageTracking[]
+  channelConns  Channel[]
+  createdAt       DateTime       @default(now())
+}
+
+model Knowledge {
+  id        String   @id @default(cuid())
+  botId     String
+  bot       Bot      @relation(fields: [botId], references: [id], onDelete: Cascade)
+  category  String
+  question  String
+  answer    String
+  isActive  Boolean  @default(true)
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Conversation {
+  id           String    @id @default(cuid())
+  botId        String
+  bot          Bot       @relation(fields: [botId], references: [id], onDelete: Cascade)
+  channel      String
+  customerId   String?
+  customerName String?
+  status       String    @default("active")
+  messages     Message[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String
+  content        String
+  createdAt      DateTime     @default(now())
+}
+
+model Channel {
+  id          String   @id @default(cuid())
+  botId       String
+  bot         Bot      @relation(fields: [botId], references: [id], onDelete: Cascade)
+  type        String   // telegram, zalo, webchat
+  token       String?  // Bot Token (Telegram) or Access Token (Zalo)
+  channelId   String?  // Chat ID / OA ID
+  webhookUrl  String?  // Webhook URL configured
+  status      String   @default("pending") // pending, connected, error
+  connectedAt DateTime?
+  createdAt   DateTime @default(now())
+}
+
+model Subscription {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan      String    @default("trial") // trial, essential, executive, enterprise
+  botSlots  Int       @default(1)
+  status    String    @default("active") // active, expired, cancelled
+  startDate DateTime  @default(now())
+  endDate   DateTime
+  payments  Payment[]
+  createdAt DateTime  @default(now())
+}
+
+model Payment {
+  id             String       @id @default(cuid())
+  subscriptionId String
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  amount         Int          // VND
+  method         String       @default("bank_transfer") // bank_transfer, vnpay, momo
+  transactionId  String?
+  note           String?
+  status         String       @default("pending") // pending, completed, failed
+  createdAt      DateTime     @default(now())
+}
+
+model UsageTracking {
+  id           String @id @default(cuid())
+  botId        String
+  bot          Bot    @relation(fields: [botId], references: [id], onDelete: Cascade)
+  period       String // "2026-02"
+  messagesUsed Int    @default(0)
+  tokensUsed   Int    @default(0)
+  updatedAt    DateTime @updatedAt
+}
+
+model Post {
+  id         String   @id @default(cuid())
+  title      String
+  slug       String   @unique
+  content    String
+  excerpt    String?
+  coverImage String?
+  category   String   @default("guide")
+  published  Boolean  @default(false)
+  authorId   String
+  author     User     @relation(fields: [authorId], references: [id])
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  tags       String[]
+}
+
+model Video {
+  id          String   @id @default(cuid())
+  title       String
+  youtubeId   String
+  thumbnail   String?
+  description String?
+  category    String   @default("tutorial")
+  published   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+}
